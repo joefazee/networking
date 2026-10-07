@@ -32,6 +32,14 @@ func main() {
 	}
 	defer conn.Close()
 
+	buf := make([]byte, 1024)
+	n, err := conn.Read(buf)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Printf("client: %s\n", buf[:n])
+
 	fmt.Fprintln(conn, "hello from our brand new server")
 	// windows netcat
 	// mac/linux nc
