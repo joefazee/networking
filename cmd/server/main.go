@@ -1,22 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"net"
+
+	"github.com/joefazee/networking/internal/mathsvc"
 )
 
-// What is a server?
-// a server is a program that responds to a request or
-// a server is a program that handles client requests
-// ip address => phone
-// computer => company
-// port => extension office (unit)
-// program mysql, mysql MUST listen on an address which is 127.0.0.1:9000
 func main() {
-
-	// 1. listen
-	// 2. accept (handle client)
-	// 3. read/write
 
 	listener, err := net.Listen("tcp", "127.0.0.1:9000")
 	if err != nil {
@@ -30,17 +22,35 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	handleClient(conn)
+}
+
+func handleClient(conn net.Conn) {
 	defer conn.Close()
 
-	buf := make([]byte, 1024)
-	n, err := conn.Read(buf)
-	if err != nil {
-		panic(err)
+	scanner := bufio.NewScanner(conn)
+	writer := bufio.NewWriter(conn)
+
+	for scanner.Scan() {
+		var operation string
+		var a, b int64
+
+		request := scanner.Text() // ADD 10 20
+
+		if _, err := fmt.Sscan(request, &operation, &a, &b); err != nil {
+			fmt.Fprintln(writer, "ERR usage: ADD 10 20")
+			writer.Flush()
+			continue
+		}
+
+		result, err := mathsvc.Calculate(operation, a, b)
+		if err != nil {
+			fmt.Fprintln(writer, "ERR", err)
+		} else {
+			fmt.Fprintln(writer, result)
+		}
+
+		writer.Flush()
 	}
-
-	fmt.Printf("client: %s\n", buf[:n])
-
-	fmt.Fprintln(conn, "hello from our brand new server")
-	// windows netcat
-	// mac/linux nc
 }
