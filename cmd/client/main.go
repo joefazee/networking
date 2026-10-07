@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"log"
 	"net"
+	"time"
 )
 
 func main() {
@@ -13,14 +16,24 @@ func main() {
 	}
 	defer conn.Close()
 
-	fmt.Fprint(conn, "hello from client")
-
-	buf := make([]byte, 1024)
-	n, err := conn.Read(buf)
-	if err != nil {
-		panic(err)
+	scanner := bufio.NewScanner(conn)
+	writer := bufio.NewWriter(conn)
+	requests := []string{
+		"ADD 10 20",
+		"MUL 20 10",
+		"DIV 10 2",
 	}
 
-	fmt.Printf("server: %s\n", buf[:n])
+	for _, request := range requests {
+		fmt.Fprintln(writer, request)
+		writer.Flush()
+
+		if !scanner.Scan() {
+			log.Fatal("error scanning from connection")
+		}
+
+		fmt.Printf("%s = %s\n", request, scanner.Text())
+		time.Sleep(1 * time.Second)
+	}
 
 }
