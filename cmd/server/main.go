@@ -18,12 +18,14 @@ func main() {
 
 	fmt.Println("server is listening on port 9000")
 
-	conn, err := listener.Accept()
-	if err != nil {
-		panic(err)
-	}
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			panic(err)
+		}
 
-	handleClient(conn)
+		go handleClient(conn)
+	}
 }
 
 func handleClient(conn net.Conn) {
@@ -35,6 +37,7 @@ func handleClient(conn net.Conn) {
 	for scanner.Scan() {
 		var operation string
 		var a, b int64
+		// ADD 10 20\nMUL 10 20\n
 
 		request := scanner.Text() // ADD 10 20
 
