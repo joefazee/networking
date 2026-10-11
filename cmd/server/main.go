@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -9,8 +9,8 @@ import (
 	"net"
 	"time"
 
+	"github.com/joefazee/networking/internal/binarymsg"
 	"github.com/joefazee/networking/internal/mathsvc"
-	"github.com/joefazee/networking/internal/protocol"
 )
 
 func main() {
@@ -36,9 +36,6 @@ func main() {
 func handleClient(conn net.Conn) {
 	defer conn.Close()
 
-	decoder := json.NewDecoder(conn)
-	encoder := json.NewEncoder(conn)
-
 	for {
 
 		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
@@ -46,21 +43,21 @@ func handleClient(conn net.Conn) {
 			return
 		}
 
-		var request protocol.Request
-		if err := decoder.Decode(&request); err != nil {
+		var request binarymsg.Request
+		if err := binary.Read(conn, binary.BigEndian, &request); err != nil {
 			if !errors.Is(err, io.EOF) {
 				log.Printf("%s: %v", conn.RemoteAddr(), err)
 			}
 			return
 		}
 
-		result, err := mathsvc.Calculate(request.Operation, request.A, request.B)
-		response := protocol.Response{Result: result}
+		result, err := mathsvc.Calculate(binarymsg.OperationName(request.Operation), request.A, request.B)
+		response := binarymsg.Response{Result: result}
 		if err != nil {
-			response.Error = err.Error()
+			response.Failed = 1
 		}
 
-		if err := encoder.Encode(response); err != nil {
+		if err := binary.Write(conn, binary.BigEndian, response); err != nil {
 			return
 		}
 
