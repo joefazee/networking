@@ -1,12 +1,14 @@
 package main
 
 import (
-	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net"
 	"time"
+
+	"github.com/joefazee/networking/internal/protocol"
 )
 
 func main() {
@@ -35,31 +37,35 @@ func run() error {
 		return fmt.Errorf("conversation deadline reached: %w", err)
 	}
 
-	scanner := bufio.NewScanner(conn)
-	writer := bufio.NewWriter(conn)
-	requests := []string{
-		"ADD 10 20",
-		"MUL 20 10",
-		"DIV 10 2",
+	encoder := json.NewEncoder(conn)
+	decoder := json.NewDecoder(conn)
+	requests := []protocol.Request{
+		{Operation: "ADD", A: 10, B: 20},
+		{Operation: "POW", A: 2, B: 8},
+		{Operation: "MUL", A: 2, B: 8},
+		{Operation: "DIV", A: 12, B: 2},
+		{Operation: "DIV", A: 12, B: 0},
 	}
 
 	for _, request := range requests {
-		if _, err := fmt.Fprintln(writer, request); err != nil {
-			return fmt.Errorf("send request failed: %w", err)
+
+		data, err := json.Marshal(request)
+		if err != nil {
+			return err
 		}
-		if err := writer.Flush(); err != nil {
-			return fmt.Errorf("send request failed during flush: %w", err)
+		fmt.Printf("sending %s\n", data)
+
+		if err := encoder.Encode(request); err != nil {
+			return err
 		}
 
-		scanned := scanner.Scan()
-		if err := scanner.Err(); err != nil {
-			return fmt.Errorf("read response for %q: %w", request, err)
-		}
-		if !scanned {
-			return fmt.Errorf("server closed the connection before responding to %q", request)
+		var response protocol.Response
+		if err := decoder.Decode(&response); err != nil {
+			return err
 		}
 
-		fmt.Printf("%s = %s\n", request, scanner.Text())
+		fmt.Printf("receive: %+v\n", response)
+
 	}
 
 	return nil
