@@ -3,7 +3,9 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"log"
 	"net"
+	"time"
 
 	"github.com/joefazee/networking/internal/mathsvc"
 )
@@ -34,7 +36,23 @@ func handleClient(conn net.Conn) {
 	scanner := bufio.NewScanner(conn)
 	writer := bufio.NewWriter(conn)
 
-	for scanner.Scan() {
+	for {
+
+		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			log.Printf("%s: set deadline: %v", conn.RemoteAddr(), err)
+			return
+		}
+
+		scanned := scanner.Scan()
+		if err := scanner.Err(); err != nil {
+			log.Printf("%s: failed during read: %v", conn.RemoteAddr(), err)
+			return
+		}
+
+		if !scanned {
+			return
+		}
+
 		var operation string
 		var a, b int64
 		// ADD 10 20\nMUL 10 20\n
@@ -55,5 +73,6 @@ func handleClient(conn net.Conn) {
 		}
 
 		writer.Flush()
+
 	}
 }
