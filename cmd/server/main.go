@@ -1,13 +1,16 @@
 package main
 
 import (
-	"bufio"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"time"
 
 	"github.com/joefazee/networking/internal/mathsvc"
+	"github.com/joefazee/networking/internal/protocol"
 )
 
 func main() {
@@ -33,8 +36,8 @@ func main() {
 func handleClient(conn net.Conn) {
 	defer conn.Close()
 
-	scanner := bufio.NewScanner(conn)
-	writer := bufio.NewWriter(conn)
+	decoder := json.NewDecoder(conn)
+	encoder := json.NewEncoder(conn)
 
 	for {
 
@@ -43,36 +46,23 @@ func handleClient(conn net.Conn) {
 			return
 		}
 
-		scanned := scanner.Scan()
-		if err := scanner.Err(); err != nil {
-			log.Printf("%s: failed during read: %v", conn.RemoteAddr(), err)
+		var request protocol.Request
+		if err := decoder.Decode(&request); err != nil {
+			if !errors.Is(err, io.EOF) {
+				log.Printf("%s: %v", conn.RemoteAddr(), err)
+			}
 			return
 		}
 
-		if !scanned {
-			return
-		}
-
-		var operation string
-		var a, b int64
-		// ADD 10 20\nMUL 10 20\n
-
-		request := scanner.Text() // ADD 10 20
-
-		if _, err := fmt.Sscan(request, &operation, &a, &b); err != nil {
-			fmt.Fprintln(writer, "ERR usage: ADD 10 20")
-			writer.Flush()
-			continue
-		}
-
-		result, err := mathsvc.Calculate(operation, a, b)
+		result, err := mathsvc.Calculate(request.Operation, request.A, request.B)
+		response := protocol.Response{Result: result}
 		if err != nil {
-			fmt.Fprintln(writer, "ERR", err)
-		} else {
-			fmt.Fprintln(writer, result)
+			response.Error = err.Error()
 		}
 
-		writer.Flush()
+		if err := encoder.Encode(response); err != nil {
+			return
+		}
 
 	}
 }
