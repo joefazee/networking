@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,8 +9,9 @@ import (
 	"net"
 	"time"
 
-	"github.com/joefazee/networking/internal/binarymsg"
+	"github.com/joefazee/networking/internal/frame"
 	"github.com/joefazee/networking/internal/mathsvc"
+	"github.com/joefazee/networking/internal/protocol"
 )
 
 func main() {
@@ -43,21 +44,29 @@ func handleClient(conn net.Conn) {
 			return
 		}
 
-		var request binarymsg.Request
-		if err := binary.Read(conn, binary.BigEndian, &request); err != nil {
+		payload, err := frame.Read(conn)
+		if err != nil {
 			if !errors.Is(err, io.EOF) {
 				log.Printf("%s: %v", conn.RemoteAddr(), err)
 			}
 			return
 		}
 
-		result, err := mathsvc.Calculate(binarymsg.OperationName(request.Operation), request.A, request.B)
-		response := binarymsg.Response{Result: result}
-		if err != nil {
-			response.Failed = 1
+		var request protocol.Request
+		if err := json.Unmarshal(payload, &request); err != nil {
+			log.Println("error decoding json")
+			return
 		}
 
-		if err := binary.Write(conn, binary.BigEndian, response); err != nil {
+		result, err := mathsvc.Calculate(request.Operation, request.A, request.B)
+		response := protocol.Response{Result: result}
+		if err != nil {
+			response.Error = err.Error()
+		}
+
+		payload, _ = json.Marshal(response)
+		if err := frame.Write(conn, payload); err != nil {
+			log.Println("error encoding json")
 			return
 		}
 
