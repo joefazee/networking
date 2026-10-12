@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net"
@@ -47,25 +46,17 @@ func run() error {
 		{method: "math.ssss", operands: mathsvc.Operands{A: 10, B: 20}},
 	}
 
-	for id, call := range calls {
+	client := rpc.NewClient(conn)
 
-		params, _ := json.Marshal(call.operands)
+	for _, call := range calls {
 
-		request := rpc.Request{ID: uint64(id + 1), Method: call.method, Params: params}
-		if err := rpc.Write(conn, request); err != nil {
-			return err
+		result, err := client.Call[int64](call.method, call.operands)
+		if err != nil {
+			fmt.Printf("%s: %v\n", call.method, err)
+			continue
 		}
 
-		var response rpc.Response
-		if err := rpc.Read(conn, &response); err != nil {
-			return err
-		}
-
-		if response.Error != nil {
-			return response.Error
-		}
-
-		fmt.Printf("%s: %s\n", call.method, response.Result)
+		fmt.Printf("%s: %d\n", call.method, result)
 	}
 
 	return nil
