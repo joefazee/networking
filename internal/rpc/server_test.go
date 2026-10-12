@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/joefazee/networking/internal/mathsvc"
 )
@@ -46,6 +47,48 @@ func TestCallOverPipe(t *testing.T) {
 	}
 
 	clientConn.Close()
+	if err := <-done; !errors.Is(err, io.EOF) {
+		t.Fatal(err)
+	}
+}
+
+func TestCallOverTCP(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	done := make(chan error, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			done <- err
+			return
+		}
+		defer conn.Close()
+
+		done <- mathServer().ServeConn(conn)
+
+	}()
+
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(time.Second))
+
+	result, err := NewClient(conn).Call[int64](
+		"math.add", mathsvc.Operands{A: 20, B: 22},
+	)
+
+	if err != nil || result != 42 {
+		t.Fatalf("result=%d err=%v", result, err)
+	}
+
+	conn.Close()
+
 	if err := <-done; !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
