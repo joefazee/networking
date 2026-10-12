@@ -8,8 +8,8 @@ import (
 	"net"
 	"time"
 
-	"github.com/joefazee/networking/internal/frame"
-	"github.com/joefazee/networking/internal/protocol"
+	"github.com/joefazee/networking/internal/mathsvc"
+	"github.com/joefazee/networking/internal/rpc"
 )
 
 func main() {
@@ -38,31 +38,34 @@ func run() error {
 		return fmt.Errorf("conversation deadline reached: %w", err)
 	}
 
-	requests := []protocol.Request{
-		{Operation: "ADD", A: 10, B: 20},
-		{Operation: "MUL", A: 10, B: 20},
-		{Operation: "DIV", A: 20, B: 2},
-		{Operation: "POW", A: 10, B: 20},
+	calls := []struct {
+		method   string
+		operands mathsvc.Operands
+	}{
+		{method: "math.add", operands: mathsvc.Operands{A: 10, B: 20}},
+		{method: "math.multiply", operands: mathsvc.Operands{A: 10, B: 20}},
+		{method: "math.ssss", operands: mathsvc.Operands{A: 10, B: 20}},
 	}
 
-	for _, request := range requests {
+	for id, call := range calls {
 
-		payload, _ := json.Marshal(request)
-		if err := frame.Write(conn, payload); err != nil {
+		params, _ := json.Marshal(call.operands)
+
+		request := rpc.Request{ID: uint64(id + 1), Method: call.method, Params: params}
+		if err := rpc.Write(conn, request); err != nil {
 			return err
 		}
 
-		payload, err := frame.Read(conn)
-		if err != nil {
+		var response rpc.Response
+		if err := rpc.Read(conn, &response); err != nil {
 			return err
 		}
 
-		var response protocol.Response
-		if err := json.Unmarshal(payload, &response); err != nil {
-			return err
+		if response.Error != nil {
+			return response.Error
 		}
 
-		fmt.Printf("received: %+v\n", response)
+		fmt.Printf("%s: %s\n", call.method, response.Result)
 	}
 
 	return nil

@@ -12,6 +12,7 @@ import (
 	"github.com/joefazee/networking/internal/frame"
 	"github.com/joefazee/networking/internal/mathsvc"
 	"github.com/joefazee/networking/internal/protocol"
+	"github.com/joefazee/networking/internal/rpc"
 )
 
 func main() {
@@ -22,6 +23,10 @@ func main() {
 	}
 	defer listener.Close()
 
+	rpcServer := rpc.NewServer()
+	rpcServer.Register("math.add", mathHandler("ADD"))
+	rpcServer.Register("math.multiply", mathHandler("MUL"))
+
 	fmt.Println("server is listening on port 9000")
 
 	for {
@@ -30,7 +35,7 @@ func main() {
 			panic(err)
 		}
 
-		go handleClient(conn)
+		go serveRPConn(rpcServer, conn)
 	}
 }
 
@@ -71,4 +76,25 @@ func handleClient(conn net.Conn) {
 		}
 
 	}
+}
+
+func serveRPConn(server *rpc.Server, conn net.Conn) {
+	defer conn.Close()
+
+	if err := server.ServeConn(conn); err != nil && !errors.Is(err, io.EOF) {
+		log.Printf("%s: %v", conn.RemoteAddr(), err)
+	}
+}
+
+func mathHandler(operation string) func(mathsvc.Operands) (int64, *rpc.Error) {
+
+	return func(operands mathsvc.Operands) (int64, *rpc.Error) {
+		result, err := mathsvc.Calculate(operation, operands.A, operands.B)
+		if err != nil {
+			return 0, &rpc.Error{Code: rpc.InvalidParams, Message: err.Error()}
+		}
+
+		return result, nil
+	}
+
 }

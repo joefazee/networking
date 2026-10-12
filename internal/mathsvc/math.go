@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+type Operands struct {
+	A int64 `json:"a"`
+	B int64 `json:"b"`
+}
+
 // Calculate applies the operation to a and b e.g ADD 10 20 = 10 + 20
 func Calculate(operation string, a, b int64) (int64, error) {
 

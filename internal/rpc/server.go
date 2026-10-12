@@ -18,6 +18,12 @@ type Server struct {
 	handlers map[string]handler
 }
 
+func NewServer() *Server {
+	return &Server{
+		handlers: make(map[string]handler),
+	}
+}
+
 func (s *Server) Register[Params, Result any](method string, call func(Params) (Result, *Error)) {
 	s.handlers[method] = func(raw json.RawMessage) (any, *Error) {
 		var params Params
