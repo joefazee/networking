@@ -34,6 +34,9 @@ Thumbs.db
 # Uploads
 uploads/
 
+# The copy file-server writes when file-client sends go-logo.png
+go-logo-from-server.png
+
 # Database
 *.db
 *.sqlite
